@@ -5,12 +5,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 try:
-    # Force the client configuration layer to use the stable production API route
-    client = genai.Client(http_options={'api_version': 'v1'})
+    client = genai.Client()
     
     response = client.models.generate_content(
         model="gemini-2.5-flash",
-        contents="Say 'Stable endpoint connection established!' if you can read this."
+        contents="Say 'Gemini 2.5 Flash connection established!' if you can read this."
     )
     print(f"\n🎉 SUCCESS: {response.text.strip()}\n")
 except Exception as e:

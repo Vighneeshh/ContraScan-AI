@@ -9,8 +9,8 @@ ContractScan AI is an automated, local legal-compliance audit platform and inter
 * **Frontend Workspace:** ReactJS (TypeScript), Tailwind CSS, Vite, Lucide Vector Components.
 * **API Middleware Server:** FastAPI (Python), Uvicorn ASGI Server Wrapper, Pydantic Data Validations.
 * **Vector Engine & Relational Storage:** MySQL Server (handling contract profiles, granular clause fragments, high-dimensional coordinate embeddings, and history records).
-* **Intelligence Pipeline:** Google GenAI SDK (`google-genai` production engine targeting the stable API layer).
-    * `text-embedding-004` (High-dimensional semantic vector representations).
+* **Intelligence Pipeline:** Google GenAI SDK (`google-genai` production engine).
+    * `gemini-embedding-001` (High-dimensional semantic vector representations).
     * `gemini-2.5-flash` (Automated structural risk matrix classification and live stream chat completion engine).
 
 ---

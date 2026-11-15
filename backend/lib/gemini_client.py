@@ -8,10 +8,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Initialize the modern, production client targeting the stable endpoint
-client = genai.Client(http_options={'api_version': 'v1'})
+# Initialize the modern Google GenAI client
+client = genai.Client()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "text-embedding-004")
+GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 
 
 async def embed_texts(texts: list) -> list:

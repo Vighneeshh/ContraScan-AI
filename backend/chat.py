@@ -39,8 +39,8 @@ async def chat_with_contract(req: ChatRequest):
     )
 
     async def event_generator():
-        # Initialize the modern, stateless client forcing the stable endpoint
-        client = genai.Client(http_options={'api_version': 'v1'})
+        # Initialize the modern, stateless Google GenAI client
+        client = genai.Client()
         prompt = f"CONTRACT CONTEXT:\n{context_block}\n\nUSER QUESTION:\n{req.question}"
 
         loop = asyncio.get_running_loop()
