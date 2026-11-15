@@ -17,11 +17,23 @@ export const RiskReport: React.FC<RiskReportProps> = ({ analysis }) => {
     }
   };
 
+  const getOverallBadgeColor = (risk: ContractAnalysis['overallRisk']) => {
+    switch (risk) {
+      case 'critical':
+      case 'high':
+        return 'bg-red-600';
+      case 'medium':
+        return 'bg-amber-500';
+      default:
+        return 'bg-emerald-600';
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Overview Block */}
       <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm flex items-start gap-4">
-        <div className={`p-3 rounded-lg text-white ${analysis.overallRisk === 'critical' || analysis.overallRisk === 'high' ? 'bg-red-600' : 'bg-amber-500'}`}>
+        <div className={`p-3 rounded-lg text-white ${getOverallBadgeColor(analysis.overallRisk)}`}>
           <ShieldAlert className="h-6 w-6" />
         </div>
         <div>
@@ -49,21 +61,27 @@ export const RiskReport: React.FC<RiskReportProps> = ({ analysis }) => {
       {/* Flagged Vulnerability Lists */}
       <div className="space-y-3">
         <h4 className="text-sm font-semibold text-gray-900 px-1">Specific Clause Risks</h4>
-        {analysis.clauseRisks && analysis.clauseRisks.map((risk, idx) => (
-          <div key={idx} className={`border rounded-xl p-5 shadow-sm ${getSeverityStyles(risk.severity)}`}>
-            <div className="flex items-center justify-between border-b pb-3 mb-3 border-inherit">
-              <span className="font-semibold text-sm">{risk.clauseHeading} (Page {risk.pageNumber})</span>
-              <span className="text-xs uppercase font-extrabold px-2.5 py-0.5 rounded-full border border-current">
-                {risk.severity}
-              </span>
-            </div>
-            <div className="space-y-2 text-sm">
-              <p><strong>The Wording:</strong> <span className="italic">"{risk.originalText}"</span></p>
-              <p><strong>The Core Issue:</strong> {risk.issue}</p>
-              <p><strong>Actionable Advice:</strong> {risk.recommendation}</p>
-            </div>
+        {!analysis.clauseRisks || analysis.clauseRisks.length === 0 ? (
+          <div className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm text-sm text-gray-500">
+            No specific clause risks flagged in this contract.
           </div>
-        ))}
+        ) : (
+          analysis.clauseRisks.map((risk, idx) => (
+            <div key={idx} className={`border rounded-xl p-5 shadow-sm ${getSeverityStyles(risk.severity)}`}>
+              <div className="flex items-center justify-between border-b pb-3 mb-3 border-inherit">
+                <span className="font-semibold text-sm">{risk.clauseHeading} (Page {risk.pageNumber})</span>
+                <span className="text-xs uppercase font-extrabold px-2.5 py-0.5 rounded-full border border-current">
+                  {risk.severity}
+                </span>
+              </div>
+              <div className="space-y-2 text-sm">
+                <p><strong>The Wording:</strong> <span className="italic">"{risk.originalText}"</span></p>
+                <p><strong>The Core Issue:</strong> {risk.issue}</p>
+                <p><strong>Actionable Advice:</strong> {risk.recommendation}</p>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

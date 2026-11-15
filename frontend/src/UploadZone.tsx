@@ -1,7 +1,9 @@
 // frontend/src/UploadZone.tsx
 import React, { useState } from 'react';
-import { Upload, FileText, Loader2, CheckCircle2 } from 'lucide-react';
+import { Upload, Loader2 } from 'lucide-react';
 import { contractApi } from './api';
+
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
 interface UploadZoneProps {
   onUploadSuccess: () => void;
@@ -22,8 +24,12 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ onUploadSuccess }) => {
   };
 
   const processFile = async (file: File) => {
-    if (!file || !file.name.endsWith('.pdf')) {
+    if (!file || !file.name.toLowerCase().endsWith('.pdf')) {
       alert('Please upload a valid PDF document.');
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      alert('File exceeds the 10MB size limit.');
       return;
     }
 
@@ -56,6 +62,7 @@ export const UploadZone: React.FC<UploadZoneProps> = ({ onUploadSuccess }) => {
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       processFile(e.target.files[0]);
+      e.target.value = '';
     }
   };
 

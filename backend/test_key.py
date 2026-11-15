@@ -1,7 +1,5 @@
 # backend/test_key.py
-import os
 from google import genai
-from google.genai import types
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -11,7 +9,7 @@ try:
     client = genai.Client(http_options={'api_version': 'v1'})
     
     response = client.models.generate_content(
-        model="gemini-1.5-flash",
+        model="gemini-2.5-flash",
         contents="Say 'Stable endpoint connection established!' if you can read this."
     )
     print(f"\n🎉 SUCCESS: {response.text.strip()}\n")

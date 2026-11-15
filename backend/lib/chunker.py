@@ -4,10 +4,10 @@ from typing import List, Dict
 
 # Regular expressions to look for contract sections
 CLAUSE_PATTERNS = [
-    r"^(\d+\.\d*)\s+([A-Z][^.]+)",        # E.g., "1.2 Confidentiality"
-    r"^(SECTION\s+\d+)[:\s]+(.+)",        # E.g., "SECTION 3: TERM"
-    r"^([A-Z][A-Z\s]{4,})\s*$",            # E.g., "INDEMNIFICATION"
-    r"^(Article\s+[IVX\d]+)[:\s]+(.+)"     # E.g., "Article IV: Payment"
+    r"^(\d+(?:\.\d+)*\.?)\s+([A-Z][^\n.]{1,80})\s*$",  # E.g., "1.2 Confidentiality" or "1. Definitions"
+    r"^(SECTION\s+\d+)[:\s]+(.+)",                     # E.g., "SECTION 3: TERM"
+    r"^([A-Z][A-Z\s]{4,})\s*$",                        # E.g., "INDEMNIFICATION"
+    r"^(Article\s+[IVX\d]+)[:\s]+(.+)"                 # E.g., "Article IV: Payment"
 ]
 
 def get_page_for_offset(offset: int, page_map: Dict[int, int]) -> int:
@@ -35,7 +35,7 @@ def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
             match = pattern.match(line)
             if match:
                 # If we were already tracking a clause, save it before starting a new one
-                if current_clause and len(current_clause["text"].strip()) > 50:
+                if current_clause and len(current_clause["text"].strip()) > 0:
                     clauses.append(current_clause)
                 
                 groups = match.groups()

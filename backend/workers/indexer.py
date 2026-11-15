@@ -14,6 +14,8 @@ async def index_contract(contract_id: str, file_path: str):
 
         # 2. Break the text into logical legal clauses
         clauses = chunk_by_clauses(text, page_map)
+        if not clauses:
+            raise ValueError("No extractable text found in PDF.")
         print(f"📦 [Indexer] Extracted {len(clauses)} clauses from contract.")
 
         # 3. Process embeddings in batches of 10 to protect free-tier rate limits
@@ -58,7 +60,10 @@ async def index_contract(contract_id: str, file_path: str):
     except Exception as e:
         print(f"❌ [Indexer] Failed during processing: {e}")
         # Mark the database status as failed so the frontend knows something went wrong
-        await execute(
-            "UPDATE contracts SET status = %s WHERE id = %s",
-            ("FAILED", contract_id)
-        )
+        try:
+            await execute(
+                "UPDATE contracts SET status = %s WHERE id = %s",
+                ("FAILED", contract_id)
+            )
+        except Exception as db_err:
+            print(f"❌ [Indexer] Also failed to update status to FAILED: {db_err}")

@@ -1,42 +1,62 @@
 # backend/main.py
-from chat import router as chat_router
+from contextlib import asynccontextmanager
 import os
+import sys
 import uuid
 import json
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 from fastapi import FastAPI, UploadFile, File, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from database import query, execute
+from chat import router as chat_router
+from database import query, execute, close_pool
 from workers.indexer import index_contract
 
-app = FastAPI(title="ContractScan AI API")
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    await close_pool()
+
+
+app = FastAPI(title="ContractScan AI API", lifespan=lifespan)
 app.include_router(chat_router)
 
 # Configure CORS (Cross-Origin Resource Sharing) 
 # This allows our React frontend running on port 5173 to talk to our backend on port 8000
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Ensure an 'uploads' directory exists on disk to store incoming PDFs
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @app.post("/api/upload")
 async def upload_contract(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
     """Receives a PDF file, saves it, and fires off a background ingestion job."""
-    if not file.filename.endswith(".pdf"):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are allowed.")
+
+    payload = await file.read()
+    if len(payload) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File exceeds the 10MB size limit.")
 
     contract_id = str(uuid.uuid4())
     file_path = os.path.join(UPLOAD_DIR, f"{contract_id}.pdf")
 
     # Save the uploaded file payload to local disk storage
     with open(file_path, "wb") as buffer:
-        buffer.write(await file.read())
+        buffer.write(payload)
 
     # Create an initial contract entry tracking status as 'INDEXING'
     await execute(

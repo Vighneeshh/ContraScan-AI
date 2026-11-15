@@ -13,7 +13,7 @@ async def get_pool():
     if _pool is None:
         _pool = await aiomysql.create_pool(
             host=os.getenv("DB_HOST", "localhost"),
-            port=3306,
+            port=int(os.getenv("DB_PORT", "3306")),
             user=os.getenv("DB_USER", "root"),
             password=os.getenv("DB_PASSWORD", ""),
             db=os.getenv("DB_NAME", "contractscan"),

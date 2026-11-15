@@ -1,10 +1,16 @@
 # Environment variables (Secrets)
 .env
+.env.*
+!.env.example
 
 # Virtual Environment
 venv/
+.venv/
 __pycache__/
 *.pyc
+
+# Runtime uploaded PDFs
+uploads/*.pdf
 
 # OS generated files
 .DS_Store

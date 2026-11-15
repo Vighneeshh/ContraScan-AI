@@ -1,0 +1,24 @@
+# Environment variables (Secrets)
+.env
+.env.*
+!.env.example
+
+# Python Virtual Environments & Bytecode
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+
+# Uploaded runtime PDFs (keep directory via .gitkeep)
+backend/uploads/*.pdf
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.idea/

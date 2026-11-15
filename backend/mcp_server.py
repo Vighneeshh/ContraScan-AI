@@ -1,27 +1,19 @@
 # backend/mcp_server.py
+import os
+import sys
 import json
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 from fastmcp import FastMCP
-from database import query, execute
+from database import query
 from lib.gemini_client import embed_texts
+from lib.similarity import find_top_k
 
 # Initialize FastMCP
 mcp = FastMCP("ContractScan")
-
-# We write our math helpers directly inside this file so we don't need external files
-def cosine_similarity(a: list, b: list) -> float:
-    import numpy as np
-    va, vb = np.array(a), np.array(b)
-    denom = np.linalg.norm(va) * np.linalg.norm(vb)
-    return float(np.dot(va, vb) / denom) if denom else 0.0
-
-def find_top_k(query_embedding: list, clauses: list, k: int = 3) -> list:
-    scored = []
-    for c in clauses:
-        emb = json.loads(c["embedding"]) if isinstance(c["embedding"], str) else c["embedding"]
-        score = cosine_similarity(query_embedding, emb)
-        scored.append({**c, "score": score})
-    scored.sort(key=lambda x: x["score"], reverse=True)
-    return scored[:k]
 
 @mcp.tool()
 async def search_clauses(contract_id: str, query_text: str) -> str:
@@ -52,7 +44,7 @@ async def search_clauses(contract_id: str, query_text: str) -> str:
 async def list_contracts() -> str:
     """Lists all contracts currently present inside the system."""
     rows = await query("SELECT id, filename, status FROM contracts ORDER BY created_at DESC")
-    return json.dumps(rows, indent=2)
+    return json.dumps(rows, indent=2, default=str)
 
 if __name__ == "__main__":
     mcp.run()

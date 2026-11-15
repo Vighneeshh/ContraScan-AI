@@ -1,10 +1,12 @@
 # backend/chat.py
+import asyncio
 import json
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from database import query, execute
-from lib.gemini_client import embed_texts
+from lib.gemini_client import embed_texts, GEMINI_MODEL
+from lib.similarity import find_top_k
 from google import genai
 from google.genai import types
 
@@ -13,21 +15,6 @@ router = APIRouter()
 class ChatRequest(BaseModel):
     contractId: str
     question: str
-
-def cosine_similarity(a, b):
-    import numpy as np
-    va, vb = np.array(a), np.array(b)
-    denom = np.linalg.norm(va) * np.linalg.norm(vb)
-    return float(np.dot(va, vb) / denom) if denom else 0.0
-
-def find_top_k(query_embedding, clauses, k=3):
-    scored = []
-    for c in clauses:
-        emb = json.loads(c["embedding"]) if isinstance(c["embedding"], str) else c["embedding"]
-        score = cosine_similarity(query_embedding, emb)
-        scored.append({**c, "score": score})
-    scored.sort(key=lambda x: x["score"], reverse=True)
-    return scored[:k]
 
 @router.post("/api/chat")
 async def chat_with_contract(req: ChatRequest):
@@ -54,33 +41,54 @@ async def chat_with_contract(req: ChatRequest):
     async def event_generator():
         # Initialize the modern, stateless client forcing the stable endpoint
         client = genai.Client(http_options={'api_version': 'v1'})
-        
         prompt = f"CONTRACT CONTEXT:\n{context_block}\n\nUSER QUESTION:\n{req.question}"
-        
-        # Stream response chunks using the production client architecture
-        response = client.models.generate_content_stream(
-            model="gemini-1.5-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "You are an elite legal analyst chatbot. Answer the user's questions about the contract "
-                    "using ONLY the provided text blocks below. Always cite the section heading and page number. "
-                    "If the answer cannot be found within the provided context, state clearly that the document "
-                    "does not specify this information—never invent facts."
+
+        loop = asyncio.get_running_loop()
+        chunk_queue: asyncio.Queue = asyncio.Queue()
+        sentinel = object()
+
+        def _stream_worker():
+            try:
+                response = client.models.generate_content_stream(
+                    model=GEMINI_MODEL,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=(
+                            "You are an elite legal analyst chatbot. Answer the user's questions about the contract "
+                            "using ONLY the provided text blocks below. Always cite the section heading and page number. "
+                            "If the answer cannot be found within the provided context, state clearly that the document "
+                            "does not specify this information—never invent facts."
+                        )
+                    )
                 )
-            )
-        )
-        
+                for chunk in response:
+                    if chunk.text:
+                        loop.call_soon_threadsafe(chunk_queue.put_nowait, ("text", chunk.text))
+            except Exception as exc:
+                loop.call_soon_threadsafe(chunk_queue.put_nowait, ("error", str(exc)))
+            finally:
+                loop.call_soon_threadsafe(chunk_queue.put_nowait, ("done", sentinel))
+
+        worker_task = asyncio.create_task(asyncio.to_thread(_stream_worker))
         full_ai_response = ""
-        for chunk in response:
-            if chunk.text:
-                full_ai_response += chunk.text
-                yield f"data: {json.dumps({'text': chunk.text})}\n\n"
-        
-        await execute(
-            "INSERT INTO chat_messages (contract_id, role, content) VALUES (%s, %s, %s)",
-            (req.contractId, "assistant", full_ai_response)
-        )
+        try:
+            while True:
+                kind, payload = await chunk_queue.get()
+                if kind == "done":
+                    break
+                if kind == "error":
+                    yield f"data: {json.dumps({'error': payload})}\n\n"
+                    break
+                full_ai_response += payload
+                yield f"data: {json.dumps({'text': payload})}\n\n"
+        finally:
+            await worker_task
+
+        if full_ai_response:
+            await execute(
+                "INSERT INTO chat_messages (contract_id, role, content) VALUES (%s, %s, %s)",
+                (req.contractId, "assistant", full_ai_response)
+            )
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text_event-stream")
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

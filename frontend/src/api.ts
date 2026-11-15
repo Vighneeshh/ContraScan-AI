@@ -31,18 +31,16 @@ export const contractApi = {
   uploadContract: async (file: File): Promise<{ contractId: string; status: string }> => {
     const formData = new FormData();
     formData.append('file', file);
-    
-    const response = await axios.post(`${API_BASE_URL}/upload`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+
+    const response = await axios.post(`${API_BASE_URL}/upload`, formData);
     return response.data;
-  }, // <-- This comma was missing here!
+  },
 
   // Fetch the list of all uploaded documents
   getContracts: async (): Promise<Contract[]> => {
     const response = await axios.get(`${API_BASE_URL}/contracts`);
     return response.data;
-  }, // <-- Added a comma here too for safety
+  },
 
   // Retrieves the pre-computed automated risk breakdown matrix from MySQL
   getAnalysis: async (contractId: string): Promise<ContractAnalysis | null> => {

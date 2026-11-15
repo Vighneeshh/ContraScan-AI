@@ -38,43 +38,65 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ contractId }) => {
         body: JSON.stringify({ contractId, question: userQuestion }),
       });
 
+      if (!response.ok) {
+        throw new Error(`Chat request failed with status ${response.status}`);
+      }
       if (!response.body) throw new Error('No stream body received.');
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let accumulatedAnswer = '';
+      let buffer = '';
 
       // Stream processing loop
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
 
-        const textChunk = decoder.decode(value);
-        const lines = textChunk.split('\n');
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
 
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             const dataStr = line.slice(6).trim();
             if (dataStr === '[DONE]') break;
+            if (!dataStr) continue;
 
             try {
-              const parsed = json.parse(dataStr);
-              accumulatedAnswer += parsed.text;
-              
-              // Dynamically update the very last message in the array as data flows in
-              setMessages((prev) => {
-                const next = [...prev];
-                next[next.length - 1] = { role: 'assistant', content: accumulatedAnswer };
-                return next;
-              });
+              const parsed = JSON.parse(dataStr);
+              if (parsed.error) {
+                throw new Error(parsed.error);
+              }
+              if (parsed.text) {
+                accumulatedAnswer += parsed.text;
+
+                // Dynamically update the very last message in the array as data flows in
+                setMessages((prev) => {
+                  const next = [...prev];
+                  next[next.length - 1] = { role: 'assistant', content: accumulatedAnswer };
+                  return next;
+                });
+              }
             } catch (err) {
-              // Ignore occasional partial line splits
+              if (err instanceof SyntaxError) {
+                // Ignore malformed JSON fragments
+                continue;
+              }
+              throw err;
             }
           }
         }
       }
     } catch (error) {
       console.error(error);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && last.content === '') {
+          return [...prev.slice(0, -1), { role: 'assistant', content: 'Error streaming chat response.' }];
+        }
+        return prev;
+      });
       alert('Error streaming chat response.');
     } finally {
       setIsLoading(false);

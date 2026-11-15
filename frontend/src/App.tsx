@@ -29,19 +29,32 @@ function App() {
       return;
     }
 
+    let cancelled = false;
+
     const fetchAnalysisData = async () => {
       try {
         setLoadingAnalysis(true);
+        setAnalysis(null);
         const data = await contractApi.getAnalysis(activeContractId);
-        setAnalysis(data);
+        if (!cancelled) {
+          setAnalysis(data);
+        }
       } catch (error) {
         console.error("Error fetching risk breakdown matrix:", error);
+        if (!cancelled) {
+          setAnalysis(null);
+        }
       } finally {
-        setLoadingAnalysis(false);
+        if (!cancelled) {
+          setLoadingAnalysis(false);
+        }
       }
     };
 
     fetchAnalysisData();
+    return () => {
+      cancelled = true;
+    };
   }, [activeContractId]);
 
   useEffect(() => {
@@ -136,7 +149,7 @@ function App() {
 
             {/* Right Side: RAG Streaming Assistant */}
             <div>
-              <ChatPanel contractId={activeContractId} />
+              <ChatPanel key={activeContractId} contractId={activeContractId} />
             </div>
           </div>
         )}

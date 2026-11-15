@@ -2,12 +2,18 @@
 import asyncio
 import uuid
 import os
+import sys
 import json
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 from database import query, execute, close_pool
 from workers.indexer import index_contract
 
 async def verify_system():
-    sample_pdf = "sample.pdf"
+    sample_pdf = os.path.join(BASE_DIR, "sample.pdf")
     contract_id = str(uuid.uuid4())
     
     if not os.path.exists(sample_pdf):
