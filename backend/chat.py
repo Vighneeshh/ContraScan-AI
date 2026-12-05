@@ -5,9 +5,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from database import query, execute
-from lib.gemini_client import embed_texts, GEMINI_MODEL
+from lib.gemini_client import client, embed_texts, GEMINI_MODEL
 from lib.similarity import find_top_k
-from google import genai
 from google.genai import types
 
 router = APIRouter()
@@ -39,8 +38,7 @@ async def chat_with_contract(req: ChatRequest):
     )
 
     async def event_generator():
-        # Initialize the modern, stateless Google GenAI client
-        client = genai.Client()
+        # Reuses the shared Google GenAI client from lib/gemini_client.py
         prompt = f"CONTRACT CONTEXT:\n{context_block}\n\nUSER QUESTION:\n{req.question}"
 
         loop = asyncio.get_running_loop()

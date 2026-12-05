@@ -2,15 +2,37 @@
 import asyncio
 import os
 import json
+from typing import List, Literal
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
+from pydantic import BaseModel
 
 load_dotenv()
 
+Severity = Literal["critical", "high", "medium", "low"]
+
+
+class ClauseRisk(BaseModel):
+    """Mirrors the ClauseRisk interface in frontend/src/api.ts."""
+    clauseHeading: str
+    pageNumber: int
+    severity: Severity
+    issue: str
+    recommendation: str
+    originalText: str
+
+
+class ContractAnalysis(BaseModel):
+    """Mirrors the ContractAnalysis interface in frontend/src/api.ts."""
+    overallRisk: Severity
+    summary: str
+    missingClauses: List[str]
+    clauseRisks: List[ClauseRisk]
+
 # Initialize the modern Google GenAI client
 client = genai.Client()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
 
 
@@ -67,9 +89,13 @@ async def analyze_contract_risks(clauses: list) -> dict:
         model=GEMINI_MODEL,
         contents=prompt,
         config=types.GenerateContentConfig(
-            response_mime_type="application/json"
+            response_mime_type="application/json",
+            # Enforce the exact schema at the API level (not just in the prompt),
+            # so the model cannot invent keys that break the React TypeScript interface.
+            response_schema=ContractAnalysis,
         )
     )
 
     clean_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
-    return json.loads(clean_text)
+    # Validate against the Pydantic model before saving, then return a plain dict
+    return ContractAnalysis.model_validate(json.loads(clean_text)).model_dump()

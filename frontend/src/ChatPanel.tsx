@@ -1,6 +1,7 @@
 // frontend/src/ChatPanel.tsx
 import React, { useState } from 'react';
 import { Send, Loader2, Bot, User } from 'lucide-react';
+import { API_BASE_URL } from './api';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -32,7 +33,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ contractId }) => {
     setMessages((prev) => [...prev, { role: 'assistant', content: '' }]);
 
     try {
-      const response = await fetch('http://localhost:8000/api/chat', {
+      const response = await fetch(`${API_BASE_URL}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contractId, question: userQuestion }),
@@ -47,9 +48,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ contractId }) => {
       const decoder = new TextDecoder();
       let accumulatedAnswer = '';
       let buffer = '';
+      let streamFinished = false;
 
       // Stream processing loop
-      while (true) {
+      while (!streamFinished) {
         const { value, done } = await reader.read();
         if (done) break;
 
@@ -60,7 +62,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ contractId }) => {
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             const dataStr = line.slice(6).trim();
-            if (dataStr === '[DONE]') break;
+            if (dataStr === '[DONE]') {
+              // Stop BOTH loops and release the connection
+              streamFinished = true;
+              await reader.cancel();
+              break;
+            }
             if (!dataStr) continue;
 
             try {

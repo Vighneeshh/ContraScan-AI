@@ -84,7 +84,7 @@ function App() {
             <FileText className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">ContractScan AI</h1>
+            <h1 className="text-2xl font-bold text-gray-900">ContraScan AI</h1>
             <p className="text-sm text-gray-500">Automated legal clause extraction and RAG reviewer workspace</p>
           </div>
         </div>
@@ -110,7 +110,10 @@ function App() {
                 <div 
                   key={doc.id} 
                   onClick={() => doc.status === 'READY' && setActiveContractId(doc.id)}
-                  className={`p-4 px-6 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer ${
+                  title={doc.status === 'READY' ? undefined : doc.status === 'INDEXING' ? 'Still processing…' : 'Processing failed'}
+                  className={`p-4 px-6 flex items-center justify-between transition-colors ${
+                    doc.status === 'READY' ? 'hover:bg-gray-50 cursor-pointer' : 'cursor-not-allowed opacity-75'
+                  } ${
                     activeContractId === doc.id ? 'bg-blue-50/70 border-l-4 border-blue-600' : ''
                   }`}
                 >

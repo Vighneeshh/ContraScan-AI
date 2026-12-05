@@ -24,14 +24,19 @@ async def lifespan(_app: FastAPI):
     await close_pool()
 
 
-app = FastAPI(title="ContractScan AI API", lifespan=lifespan)
+app = FastAPI(title="ContraScan AI API", lifespan=lifespan)
 app.include_router(chat_router)
 
 # Configure CORS (Cross-Origin Resource Sharing) 
 # This allows our React frontend running on port 5173 to talk to our backend on port 8000
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    # Comma-separated list, e.g. "https://contrascan.vercel.app" when hosted
+    allow_origins=[
+        o.strip()
+        for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+        if o.strip()
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -51,6 +56,11 @@ async def upload_contract(background_tasks: BackgroundTasks, file: UploadFile = 
     if len(payload) > MAX_FILE_SIZE:
         raise HTTPException(status_code=413, detail="File exceeds the 10MB size limit.")
 
+    # Server-side content check: every real PDF starts with the "%PDF-" magic bytes,
+    # so a renamed .exe/.docx with a .pdf extension is rejected here.
+    if not payload.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF document.")
+
     contract_id = str(uuid.uuid4())
     file_path = os.path.join(UPLOAD_DIR, f"{contract_id}.pdf")
 
@@ -59,10 +69,16 @@ async def upload_contract(background_tasks: BackgroundTasks, file: UploadFile = 
         buffer.write(payload)
 
     # Create an initial contract entry tracking status as 'INDEXING'
-    await execute(
-        "INSERT INTO contracts (id, filename, file_path, status) VALUES (%s, %s, %s, %s)",
-        (contract_id, file.filename, file_path, "INDEXING")
-    )
+    try:
+        await execute(
+            "INSERT INTO contracts (id, filename, file_path, status) VALUES (%s, %s, %s, %s)",
+            (contract_id, file.filename, file_path, "INDEXING")
+        )
+    except Exception:
+        # Don't leave an orphaned PDF on disk if the tracking row could not be created
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise
 
     # Hand off the heavy lifting to our background tasks executor 
     # This responds immediately to the frontend so the client isn't stuck waiting for the AI

@@ -23,3 +23,6 @@ backend/uploads/*.pdf
 Thumbs.db
 .idea/
 
+
+# Database CA certificates
+*.pem

@@ -1,5 +1,6 @@
 # backend/lib/chunker.py
 import re
+from bisect import bisect_right
 from typing import List, Dict
 
 # Regular expressions to look for contract sections
@@ -10,16 +11,12 @@ CLAUSE_PATTERNS = [
     r"^(Article\s+[IVX\d]+)[:\s]+(.+)"                 # E.g., "Article IV: Payment"
 ]
 
-def get_page_for_offset(offset: int, page_map: Dict[int, int]) -> int:
-    """Finds which page a specific character index belongs to"""
-    sorted_offsets = sorted(page_map.keys())
-    assigned_page = 1
-    for pos in sorted_offsets:
-        if offset >= pos:
-            assigned_page = page_map[pos]
-        else:
-            break
-    return assigned_page
+def get_page_for_offset(offset: int, page_map: Dict[int, int], sorted_offsets: List[int] = None) -> int:
+    """Finds which page a specific character index belongs to (binary search)."""
+    if sorted_offsets is None:
+        sorted_offsets = sorted(page_map.keys())
+    idx = bisect_right(sorted_offsets, offset) - 1
+    return page_map[sorted_offsets[idx]] if idx >= 0 else 1
 
 def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
     lines = text.split("\n")
@@ -28,6 +25,11 @@ def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
     char_offset = 0
 
     compiled_patterns = [re.compile(p) for p in CLAUSE_PATTERNS]
+    # Sort page offsets once instead of on every lookup
+    sorted_offsets = sorted(page_map.keys())
+
+    def page_at(offset: int) -> int:
+        return get_page_for_offset(offset, page_map, sorted_offsets)
 
     for line in lines:
         matched = False
@@ -44,7 +46,7 @@ def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
                 current_clause = {
                     "text": line + "\n",
                     "heading": heading,
-                    "pageNumber": get_page_for_offset(char_offset, page_map),
+                    "pageNumber": page_at(char_offset),
                     "charStart": char_offset
                 }
                 matched = True
@@ -55,7 +57,7 @@ def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
                 current_clause = {
                     "text": line + "\n",
                     "heading": "Preamble",
-                    "pageNumber": get_page_for_offset(char_offset, page_map),
+                    "pageNumber": page_at(char_offset),
                     "charStart": char_offset
                 }
             else:
@@ -65,11 +67,14 @@ def chunk_by_clauses(text: str, page_map: Dict[int, int]) -> List[dict]:
                 # split it anyway so it fits smoothly into Gemini's embedding limits.
                 if len(current_clause["text"]) > 1500:
                     clauses.append(current_clause)
+                    # The current line already belongs to the saved chunk, so the
+                    # next sub-chunk starts at the beginning of the NEXT line.
+                    next_offset = char_offset + len(line) + 1
                     current_clause = {
                         "text": "",
                         "heading": current_clause["heading"],
-                        "pageNumber": get_page_for_offset(char_offset, page_map),
-                        "charStart": char_offset
+                        "pageNumber": page_at(next_offset),
+                        "charStart": next_offset
                     }
                     
         char_offset += len(line) + 1

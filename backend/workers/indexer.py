@@ -9,8 +9,10 @@ from database import execute
 async def index_contract(contract_id: str, file_path: str):
     print(f"🚀 [Indexer] Starting processing for Contract ID: {contract_id}")
     try:
-        # 1. Parse the PDF file into plain text and a page map
-        text, page_map = parse_pdf(file_path)
+        # 1. Parse the PDF file into plain text and a page map.
+        # pdfplumber is synchronous and CPU-heavy, so run it in a worker thread
+        # to keep the FastAPI event loop free for polling and chat requests.
+        text, page_map = await asyncio.to_thread(parse_pdf, file_path)
 
         # 2. Break the text into logical legal clauses
         clauses = chunk_by_clauses(text, page_map)

@@ -1,6 +1,6 @@
-# ContractScan AI 🔍📄
+# ContraScan AI 🔍📄
 
-ContractScan AI is an automated, local legal-compliance audit platform and interactive RAG (Retrieval-Augmented Generation) workspace. Built for corporate legal workflows, the application ingests multi-page PDFs, chunks and vectorizes legal clauses into a semantic map, audits cross-document liabilities, and establishes a character-by-character live streaming conversational assistant.
+ContraScan AI is an automated, local legal-compliance audit platform and interactive RAG (Retrieval-Augmented Generation) workspace. Built for corporate legal workflows, the application ingests multi-page PDFs, chunks and vectorizes legal clauses into a semantic map, runs a structured, severity-ranked liability audit on each contract, and establishes a character-by-character live streaming conversational assistant.
 
 ---
 
@@ -11,17 +11,17 @@ ContractScan AI is an automated, local legal-compliance audit platform and inter
 * **Vector Engine & Relational Storage:** MySQL Server (handling contract profiles, granular clause fragments, high-dimensional coordinate embeddings, and history records).
 * **Intelligence Pipeline:** Google GenAI SDK (`google-genai` production engine).
     * `gemini-embedding-001` (High-dimensional semantic vector representations).
-    * `gemini-2.5-flash` (Automated structural risk matrix classification and live stream chat completion engine).
+    * `gemini-3.5-flash` (Automated structural risk matrix classification and live stream chat completion engine).
 
 ---
 
 ## 📦 Directory Structure
 
 ```text
-contractscan-ai/
+contrascan-ai/
 ├── backend/
 │   ├── main.py                # FastAPI server application hub
-│   ├── chat.py                # Unified legal chat streaming router (Google GenAI API v1)
+│   ├── chat.py                # RAG chat router: top-3 clause retrieval + SSE token streaming
 │   ├── database.py            # Async MySQL connection wrappers and query execution
 │   ├── mcp_server.py          # FastMCP server exposing semantic contract search tools
 │   ├── schema.sql             # MySQL database schema for contracts, clauses, and chat
@@ -57,7 +57,7 @@ mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS contractscan;"
 mysql -u root -p contractscan < backend/schema.sql
 ```
 
-### 2. Backend Setup (FastAPI + Gemini 2.5 Flash + FastMCP)
+### 2. Backend Setup (FastAPI + Gemini 3.5 Flash + FastMCP)
 ```bash
 cd backend
 python -m venv venv
