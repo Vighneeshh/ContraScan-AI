@@ -11,12 +11,16 @@ _pool = None
 
 
 def _ssl_context():
-    """Hosted MySQL (e.g. Aiven) requires TLS. Set DB_SSL_CA to the provider's CA
-    certificate path to enable it; leave it empty for a local MySQL server."""
+    """Hosted MySQL requires TLS. Leave both settings empty for a local MySQL server.
+    - DB_SSL_CA=/path/ca.pem  -> TLS verified with the provider's CA file (e.g. Aiven)
+    - DB_SSL=true             -> TLS verified with the system's trusted CAs (e.g. TiDB Cloud)
+    """
     ca_path = os.getenv("DB_SSL_CA", "").strip()
-    if not ca_path:
-        return None
-    return ssl.create_default_context(cafile=ca_path)
+    if ca_path:
+        return ssl.create_default_context(cafile=ca_path)
+    if os.getenv("DB_SSL", "").strip().lower() in ("1", "true", "yes"):
+        return ssl.create_default_context()
+    return None
 
 
 async def get_pool():
